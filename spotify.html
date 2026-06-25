@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Album Player</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+        /* Custom styling for range sliders to match Spotify's aesthetic */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+            height: 4px;
+            border-radius: 2px;
+            cursor: pointer;
+        }
+
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            background: #4f4f4f; /* Default track color */
+            border-radius: 2px;
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 12px;
+            width: 12px;
+            border-radius: 50%;
+            background: #fff;
+            margin-top: -4px; /* Center the thumb */
+            opacity: 0; /* Hide thumb by default */
+            transition: opacity 0.2s;
+        }
+
+        /* Show thumb and change track color on hover */
+        .range-container:hover input[type=range]::-webkit-slider-thumb {
+            opacity: 1;
+        }
+        
+        .range-container:hover .progress-fill {
+            background-color: #1db954; /* Spotify Green */
+        }
+
+        /* Custom scrollbar for the main content area */
+        ::-webkit-scrollbar {
+            width: 12px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background-color: rgba(255, 255, 255, 0.3);
+            border-radius: 6px;
+            border: 3px solid #121212;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background-color: rgba(255, 255, 255, 0.5);
+        }
+        
+        /* Utility class to hide element visually but keep accessible */
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border-width: 0;
+        }
+    </style>
+</head>
+<body class="bg-black text-white h-screen flex flex-col font-sans overflow-hidden selection:bg-green-500 selection:text-white">
+
+    <!-- Top Section: Sidebar + Main Content -->
+    <div class="flex-1 flex overflow-hidden h-[calc(100vh-70px)] md:h-[calc(100vh-90px)]">
+        
+        <!-- Sidebar (Hidden on small screens) -->
+        <aside class="w-64 bg-black flex-shrink-0 flex-col p-6 hidden md:flex">
+            <div class="flex items-center gap-2 mb-8 cursor-pointer">
+                <i data-lucide="music" class="w-8 h-8 text-white"></i>
+                <span class="text-xl font-bold">MyMusic</span>
+            </div>
+            
+            <nav class="space-y-4 text-sm font-semibold text-zinc-400">
+                <a href="#" class="flex items-center gap-4 text-white hover:text-white transition">
+                    <i data-lucide="home" class="w-6 h-6"></i> Home
+                </a>
+                <a href="#" class="flex items-center gap-4 hover:text-white transition">
+                    <i data-lucide="search" class="w-6 h-6"></i> Search
+                </a>
+                <a href="#" class="flex items-center gap-4 hover:text-white transition">
+                    <i data-lucide="library" class="w-6 h-6"></i> Your Library
+                </a>
+            </nav>
+
+            <div class="mt-8 pt-8 border-t border-zinc-800 space-y-4 text-sm font-semibold text-zinc-400">
+                <a href="#" class="flex items-center gap-4 hover:text-white transition">
+                    <div class="bg-zinc-300 text-black p-1 rounded-sm"><i data-lucide="plus" class="w-4 h-4"></i></div>
+                    Create Playlist
+                </a>
+                <a href="#" class="flex items-center gap-4 hover:text-white transition">
+                    <div class="bg-gradient-to-br from-indigo-600 to-blue-300 text-white p-1 rounded-sm"><i data-lucide="heart" class="w-4 h-4"></i></div>
+                    Liked Songs
+                </a>
+            </div>
+        </aside>
+
+        <!-- Main Content (Album View) -->
+        <main class="flex-1 bg-zinc-900 rounded-lg md:mt-2 md:mr-2 overflow-y-auto relative bg-gradient-to-b from-zinc-800 to-zinc-900" id="main-content">
+            
+            <!-- Header/Album Info -->
+            <div class="flex flex-col md:flex-row items-center md:items-end gap-6 p-6 md:p-8 pt-12 md:pt-24 pb-6 text-center md:text-left">
+                <!-- Album Cover Image -->
+                <img id="ui-album-cover" src="" alt="Album Cover" class="w-48 h-48 md:w-56 md:h-56 shadow-2xl rounded-sm object-cover">
+                
+                <div class="flex flex-col gap-2 mt-4 md:mt-0 items-center md:items-start">
+                    <span class="text-sm font-bold uppercase tracking-wider hidden md:block">Album</span>
+                    <h1 id="ui-album-title" class="text-4xl md:text-7xl font-bold tracking-tighter pb-2">Album Title</h1>
+                    <div class="flex items-center justify-center md:justify-start gap-2 text-sm font-medium mt-2">
+                        <img id="ui-artist-avatar" src="" alt="Artist" class="w-6 h-6 rounded-full object-cover">
+                        <span id="ui-artist-name" class="hover:underline cursor-pointer">Artist Name</span>
+                        <span class="text-zinc-400">•</span>
+                        <span id="ui-album-year" class="text-zinc-400">2026</span>
+                        <span class="text-zinc-400">•</span>
+                        <span id="ui-track-count" class="text-zinc-400">0 songs</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Bar (Play button, heart, more) -->
+            <div class="p-6 flex items-center gap-6 relative z-10 bg-black/20 backdrop-blur-sm sticky top-0 border-b border-zinc-800/50">
+                <button id="main-play-btn" class="w-14 h-14 bg-green-500 rounded-full flex items-center justify-center text-black hover:scale-105 transition hover:bg-green-400 shadow-lg" onclick="togglePlay()">
+                    <i data-lucide="play" class="w-6 h-6 ml-1 fill-black" id="main-play-icon"></i>
+                </button>
+                <button class="text-zinc-400 hover:text-white transition">
+                    <i data-lucide="heart" class="w-8 h-8"></i>
+                </button>
+                <button class="text-zinc-400 hover:text-white transition">
+                    <i data-lucide="more-horizontal" class="w-8 h-8"></i>
+                </button>
+            </div>
+
+            <!-- Tracklist -->
+            <div class="p-6">
+                <div class="grid grid-cols-[16px_1fr_48px] md:grid-cols-[16px_1fr_minmax(120px,200px)_48px] gap-4 px-4 py-2 text-zinc-400 text-sm border-b border-zinc-800 mb-4">
+                    <div class="text-right">#</div>
+                    <div>Title</div>
+                    <div class="hidden md:block">Plays</div>
+                    <div class="flex justify-end"><i data-lucide="clock" class="w-4 h-4"></i></div>
+                </div>
+
+                <div id="tracklist-container" class="flex flex-col">
+                    <!-- Tracks will be injected here by JavaScript -->
+                </div>
+                
+                <!-- Extra padding at bottom so content isn't hidden by player bar -->
+                <div class="h-20 md:h-8"></div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Bottom Player Bar -->
+    <footer class="h-[70px] md:h-[90px] bg-zinc-900 border-t border-zinc-800 flex items-center justify-between px-3 md:px-4 z-50 fixed bottom-0 w-full">
+        
+        <!-- Left: Now Playing Info -->
+        <div class="flex items-center gap-3 w-[60%] md:w-1/3 md:min-w-[180px]">
+            <img id="player-cover" src="" alt="Cover" class="w-12 h-12 md:w-14 md:h-14 rounded-md object-cover block">
+            <div class="flex flex-col overflow-hidden whitespace-nowrap">
+                <a href="#" id="player-title" class="text-sm font-semibold hover:underline text-white truncate">Song Title</a>
+                <a href="#" id="player-artist" class="text-xs text-zinc-400 hover:underline hover:text-white truncate">Artist</a>
+            </div>
+            <button class="text-zinc-400 hover:text-white hidden sm:block ml-2 flex-shrink-0">
+                <i data-lucide="heart" class="w-4 h-4"></i>
+            </button>
+        </div>
+
+        <!-- Center: Player Controls -->
+        <div class="flex flex-col items-end md:items-center flex-1 md:max-w-[40%] pr-1 md:pr-0">
+            <div class="flex items-center gap-4 md:gap-6 mb-0 md:mb-1">
+                <button id="btn-shuffle" class="text-zinc-400 hover:text-white hidden md:block transition" onclick="toggleShuffle()"><i data-lucide="shuffle" class="w-4 h-4"></i></button>
+                <button class="text-zinc-400 hover:text-white transition hidden md:block" onclick="prevTrack()"><i data-lucide="skip-back" class="w-5 h-5 fill-current"></i></button>
+                <button id="bottom-play-btn" class="w-9 h-9 md:w-8 md:h-8 bg-white rounded-full flex items-center justify-center text-black hover:scale-105 transition" onclick="togglePlay()">
+                    <i data-lucide="play" class="w-4 h-4 ml-0.5 fill-black" id="bottom-play-icon"></i>
+                </button>
+                <button class="text-zinc-400 hover:text-white transition" onclick="nextTrack()"><i data-lucide="skip-forward" class="w-6 h-6 md:w-5 md:h-5 fill-current"></i></button>
+                <button id="btn-repeat" class="text-zinc-400 hover:text-white hidden md:block transition" onclick="toggleRepeat()"><i data-lucide="repeat" class="w-4 h-4"></i></button>
+            </div>
+            
+            <!-- Mobile Progress bar is absolute top of footer, Desktop is relative center -->
+            <div class="absolute top-0 left-0 w-full md:relative md:flex items-center gap-2 md:w-full text-xs text-zinc-400 range-container">
+                <span id="time-current" class="hidden md:inline">0:00</span>
+                <div class="relative flex-1 h-1 bg-zinc-600 rounded-none md:rounded-full group cursor-pointer flex items-center">
+                    <!-- Audio Progress Bar -->
+                    <div id="progress-bar-fill" class="absolute h-full bg-green-500 md:bg-white rounded-none md:rounded-full progress-fill pointer-events-none z-10" style="width: 0%;"></div>
+                    <input type="range" id="seek-slider" min="0" max="100" value="0" class="absolute z-20 w-full h-full opacity-0 cursor-pointer md:top-0 -top-2" style="height: 20px;">
+                </div>
+                <span id="time-total" class="hidden md:inline">0:00</span>
+            </div>
+        </div>
+
+        <!-- Right: Volume & Extras -->
+        <div class="flex items-center justify-end gap-3 w-1/3 text-zinc-400 hidden md:flex pr-2">
+            <button class="hover:text-white"><i data-lucide="mic-2" class="w-4 h-4"></i></button>
+            <button class="hover:text-white"><i data-lucide="list-music" class="w-4 h-4"></i></button>
+            <button class="hover:text-white"><i data-lucide="speaker" class="w-4 h-4"></i></button>
+            <div class="flex items-center gap-2 w-24 range-container">
+                <button class="hover:text-white" onclick="toggleMute()"><i data-lucide="volume-2" class="w-5 h-5" id="volume-icon"></i></button>
+                <div class="relative flex-1 h-1 bg-zinc-600 rounded-full group cursor-pointer flex items-center">
+                    <div id="volume-bar-fill" class="absolute h-full bg-white rounded-full progress-fill pointer-events-none z-10" style="width: 100%;"></div>
+                    <input type="range" id="volume-slider" min="0" max="100" value="100" class="absolute z-20 w-full h-full opacity-0 cursor-pointer">
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- HTML5 Audio Element (Hidden) -->
+    <audio id="audio-player" class="sr-only"></audio>
+
+    <script>
+        // ==========================================
+        // 1. ALBUM DATA CONFIGURATION 
+        // ==========================================
+        // EDIT THIS SECTION WITH YOUR OWN ALBUM DETAILS AND SONGS
+        const myAlbum = {
+            title: "Kudi Baaz", // Your Album Title
+            artist: "Jxssaa", // Your Artist Name
+            year: "2026",
+            // You can use a URL or a local path (e.g., "images/my-cover.jpg")
+            coverUrl: "art.png", 
+            artistAvatarUrl: "Screenshot 2026-06-26 002708.png",
+            
+            // YOUR SONGS
+            // Replace the 'src' with the path to your actual MP3 files (e.g., "songs/track1.mp3")
+            // Note: If an audio URL is broken, the player will still look nice but won't play sound.
+            tracks: [
+                { title: "They Gay", plays: "1,245,392", src: "They Gay.mp3.mpeg" },
+                { title: "Black face", plays: "892,104", src: "Blackface.mp3.mpeg" },
+                { title: "Girl's Off", plays: "3,402,111", src: "girl's off.mp3.mpeg" },
+                { title: "LC", plays: "2,512,040", src: "lc.mp3.mpeg" },
+                { title: "Astarr", plays: "1,194,555", src: "vajj.mp3.mpeg" }
+            ]
+        };
+
+        // ==========================================
+        // 2. PLAYER STATE & VARIABLES
+        // ==========================================
+        let currentTrackIndex = 0;
+        let isPlaying = false;
+        let isMuted = false;
+        let previousVolume = 1;
+        let isRepeat = false;
+        let isShuffle = false;
+
+        // DOM Elements
+        const audioPlayer = document.getElementById('audio-player');
+        const tracklistContainer = document.getElementById('tracklist-container');
+        const seekSlider = document.getElementById('seek-slider');
+        const volumeSlider = document.getElementById('volume-slider');
+        const progressBarFill = document.getElementById('progress-bar-fill');
+        const volumeBarFill = document.getElementById('volume-bar-fill');
+        
+        // ==========================================
+        // 3. INITIALIZATION
+        // ==========================================
+        function initApp() {
+            // Populate Album Info
+            document.title = `${myAlbum.title} - ${myAlbum.artist}`;
+            document.getElementById('ui-album-title').textContent = myAlbum.title;
+            document.getElementById('ui-artist-name').textContent = myAlbum.artist;
+            document.getElementById('ui-album-year').textContent = myAlbum.year;
+            document.getElementById('ui-track-count').textContent = `${myAlbum.tracks.length} songs`;
+            document.getElementById('ui-album-cover').src = myAlbum.coverUrl;
+            document.getElementById('ui-artist-avatar').src = myAlbum.artistAvatarUrl;
+
+            // Render Tracklist
+            renderTracklist();
+
+            // Load first track into player
+            loadTrack(0);
+
+            // Initialize Icons
+            lucide.createIcons();
+            
+            // Setup Event Listeners
+            setupEventListeners();
+        }
+
+        // ==========================================
+        // 4. UI RENDERING
+        // ==========================================
+        function renderTracklist() {
+            tracklistContainer.innerHTML = ''; // Clear container
+
+            myAlbum.tracks.forEach((track, index) => {
+                // Create row
+                const row = document.createElement('div');
+                row.className = `group grid grid-cols-[16px_1fr_48px] md:grid-cols-[16px_1fr_minmax(120px,200px)_48px] gap-4 px-4 py-2.5 rounded-md hover:bg-white/10 cursor-pointer text-sm transition text-zinc-400 items-center track-row`;
+                row.dataset.index = index;
+                
+                // Clicking a row plays that song
+                row.onclick = () => {
+                    if (currentTrackIndex === index) {
+                        togglePlay();
+                    } else {
+                        currentTrackIndex = index;
+                        loadTrack(currentTrackIndex);
+                        playTrack();
+                    }
+                };
+
+                row.innerHTML = `
+                    <div class="text-right flex items-center justify-end relative">
+                        <span class="track-number group-hover:hidden">${index + 1}</span>
+                        <i data-lucide="play" class="w-4 h-4 fill-white text-white hidden group-hover:block absolute right-0"></i>
+                        <!-- Playing equalizer gif placeholder (hidden by default) -->
+                        <div class="track-playing-icon hidden absolute right-0 w-4 h-4 flex items-end justify-center gap-0.5">
+                            <div class="w-1 bg-green-500 animate-[bounce_1s_infinite] h-full"></div>
+                            <div class="w-1 bg-green-500 animate-[bounce_1.2s_infinite] h-2/3"></div>
+                            <div class="w-1 bg-green-500 animate-[bounce_0.8s_infinite] h-4/5"></div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="text-white font-medium track-title truncate">${track.title}</div>
+                        <div class="text-zinc-400 group-hover:text-white transition text-xs truncate">${myAlbum.artist}</div>
+                    </div>
+                    <div class="hidden md:block truncate">${track.plays || ''}</div>
+                    <div class="text-right flex items-center justify-end gap-3">
+                        <button class="opacity-0 group-hover:opacity-100 transition text-zinc-400 hover:text-white">
+                            <i data-lucide="heart" class="w-4 h-4"></i>
+                        </button>
+                        <span class="track-duration text-xs">--:--</span>
+                    </div>
+                `;
+                
+                tracklistContainer.appendChild(row);
+                
+                // If it's a real app, duration would be loaded from metadata.
+                // We'll calculate/display it dynamically when the track loads or just fake it for UI if metadata fails.
+            });
+            
+            lucide.createIcons(); // Re-initialize icons for newly added HTML
+        }
+
+        function updateActiveTrackUI() {
+            // Remove active classes from all rows
+            const rows = document.querySelectorAll('.track-row');
+            rows.forEach((row, idx) => {
+                const titleSpan = row.querySelector('.track-title');
+                const numberSpan = row.querySelector('.track-number');
+                const playIcon = row.querySelector('i[data-lucide="play"]');
+                const playingIcon = row.querySelector('.track-playing-icon');
+
+                if (idx === currentTrackIndex) {
+                    titleSpan.classList.remove('text-white');
+                    titleSpan.classList.add('text-green-500');
+                    
+                    if (isPlaying) {
+                        numberSpan.classList.add('hidden');
+                        playingIcon.classList.remove('hidden');
+                        // Hide the static play icon so animation shows
+                        if(playIcon) playIcon.style.display = 'none'; 
+                    } else {
+                        numberSpan.classList.remove('hidden');
+                        numberSpan.classList.add('text-green-500');
+                        playingIcon.classList.add('hidden');
+                        if(playIcon) playIcon.style.display = '';
+                    }
+                } else {
+                    titleSpan.classList.add('text-white');
+                    titleSpan.classList.remove('text-green-500');
+                    numberSpan.classList.remove('hidden', 'text-green-500');
+                    playingIcon.classList.add('hidden');
+                    if(playIcon) playIcon.style.display = '';
+                }
+            });
+            
+            // Update bottom player info
+            const track = myAlbum.tracks[currentTrackIndex];
+            document.getElementById('player-title').textContent = track.title;
+            document.getElementById('player-artist').textContent = myAlbum.artist;
+            document.getElementById('player-cover').src = myAlbum.coverUrl;
+        }
+
+        // ==========================================
+        // 5. AUDIO CONTROLS LOGIC
+        // ==========================================
+        function loadTrack(index) {
+            const track = myAlbum.tracks[index];
+            audioPlayer.src = track.src;
+            audioPlayer.load();
+            
+            updateActiveTrackUI();
+            
+            // Reset progress bar UI
+            progressBarFill.style.width = '0%';
+            seekSlider.value = 0;
+            document.getElementById('time-current').textContent = '0:00';
+            document.getElementById('time-total').textContent = '--:--';
+        }
+
+        function togglePlay() {
+            if (isPlaying) {
+                pauseTrack();
+            } else {
+                playTrack();
+            }
+        }
+
+        function playTrack() {
+            // Some browsers block autoplay unless user interacts. 
+            // The catch handles errors if no valid audio src exists.
+            let playPromise = audioPlayer.play();
+            if (playPromise !== undefined) {
+                playPromise.then(_ => {
+                    isPlaying = true;
+                    updatePlayButtonsState();
+                    updateActiveTrackUI();
+                }).catch(error => {
+                    console.log("Audio playback failed or no valid source:", error);
+                    // Fake playback state for UI purposes if audio fails
+                    isPlaying = true; 
+                    updatePlayButtonsState();
+                    updateActiveTrackUI();
+                });
+            }
+        }
+
+        function pauseTrack() {
+            audioPlayer.pause();
+            isPlaying = false;
+            updatePlayButtonsState();
+            updateActiveTrackUI();
+        }
+
+        function nextTrack() {
+            if (isShuffle) {
+                let next = currentTrackIndex;
+                while (next === currentTrackIndex && myAlbum.tracks.length > 1) {
+                    next = Math.floor(Math.random() * myAlbum.tracks.length);
+                }
+                currentTrackIndex = next;
+            } else {
+                currentTrackIndex++;
+                if (currentTrackIndex >= myAlbum.tracks.length) {
+                    currentTrackIndex = 0; // Loop back to start
+                }
+            }
+            loadTrack(currentTrackIndex);
+            playTrack();
+        }
+
+        function prevTrack() {
+            // If playing for more than 3 seconds, restart current track. Otherwise go to prev.
+            if (audioPlayer.currentTime > 3) {
+                audioPlayer.currentTime = 0;
+            } else {
+                currentTrackIndex--;
+                if (currentTrackIndex < 0) {
+                    currentTrackIndex = myAlbum.tracks.length - 1;
+                }
+                loadTrack(currentTrackIndex);
+                playTrack();
+            }
+        }
+
+        function toggleRepeat() {
+            isRepeat = !isRepeat;
+            const repeatBtn = document.getElementById('btn-repeat');
+            if (isRepeat) {
+                repeatBtn.classList.add('text-green-500');
+                repeatBtn.classList.remove('text-zinc-400');
+            } else {
+                repeatBtn.classList.remove('text-green-500');
+                repeatBtn.classList.add('text-zinc-400');
+            }
+        }
+
+        function toggleShuffle() {
+            isShuffle = !isShuffle;
+            const shuffleBtn = document.getElementById('btn-shuffle');
+            if (isShuffle) {
+                shuffleBtn.classList.add('text-green-500');
+                shuffleBtn.classList.remove('text-zinc-400');
+            } else {
+                shuffleBtn.classList.remove('text-green-500');
+                shuffleBtn.classList.add('text-zinc-400');
+            }
+        }
+
+        function updatePlayButtonsState() {
+            const bottomIcon = document.getElementById('bottom-play-icon');
+            const mainIcon = document.getElementById('main-play-icon');
+            
+            if (isPlaying) {
+                bottomIcon.setAttribute('data-lucide', 'pause');
+                mainIcon.setAttribute('data-lucide', 'pause');
+            } else {
+                bottomIcon.setAttribute('data-lucide', 'play');
+                mainIcon.setAttribute('data-lucide', 'play');
+            }
+            lucide.createIcons(); // Refresh icons
+            
+            // Add/remove fill for the bottom pause button
+            const updatedBottomIcon = document.getElementById('bottom-play-icon');
+            const updatedMainIcon = document.getElementById('main-play-icon');
+            if(isPlaying){
+               updatedBottomIcon.classList.remove('ml-0.5', 'fill-black');
+               updatedBottomIcon.classList.add('fill-black');
+               updatedMainIcon.classList.remove('ml-1');
+            } else {
+               updatedBottomIcon.classList.add('ml-0.5', 'fill-black');
+               updatedMainIcon.classList.add('ml-1', 'fill-black');
+            }
+        }
+
+        function toggleMute() {
+            const volIcon = document.getElementById('volume-icon');
+            if (isMuted) {
+                audioPlayer.volume = previousVolume;
+                volumeSlider.value = previousVolume * 100;
+                volumeBarFill.style.width = `${previousVolume * 100}%`;
+                isMuted = false;
+                volIcon.setAttribute('data-lucide', previousVolume > 0.5 ? 'volume-2' : 'volume-1');
+            } else {
+                previousVolume = audioPlayer.volume;
+                audioPlayer.volume = 0;
+                volumeSlider.value = 0;
+                volumeBarFill.style.width = '0%';
+                isMuted = true;
+                volIcon.setAttribute('data-lucide', 'volume-x');
+            }
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // 6. EVENT LISTENERS
+        // ==========================================
+        function setupEventListeners() {
+            // Update progress bar as audio plays
+            audioPlayer.addEventListener('timeupdate', () => {
+                if (audioPlayer.duration) {
+                    const progressPercent = (audioPlayer.currentTime / audioPlayer.duration) * 100;
+                    seekSlider.value = progressPercent;
+                    progressBarFill.style.width = `${progressPercent}%`;
+                    
+                    document.getElementById('time-current').textContent = formatTime(audioPlayer.currentTime);
+                }
+            });
+
+            // Update total time when audio metadata loads
+            audioPlayer.addEventListener('loadedmetadata', () => {
+                document.getElementById('time-total').textContent = formatTime(audioPlayer.duration);
+                // Also update the tracklist duration text if it's the currently playing one
+                const rows = document.querySelectorAll('.track-row');
+                if(rows[currentTrackIndex]) {
+                    const durationEl = rows[currentTrackIndex].querySelector('.track-duration');
+                    if(durationEl && durationEl.textContent === '--:--') {
+                       durationEl.textContent = formatTime(audioPlayer.duration);
+                    }
+                }
+            });
+
+            // Auto-play next track when current ends
+            audioPlayer.addEventListener('ended', () => {
+                if (isRepeat) {
+                    audioPlayer.currentTime = 0;
+                    playTrack();
+                } else {
+                    nextTrack();
+                }
+            });
+
+            // Seek audio when slider is dragged
+            seekSlider.addEventListener('input', (e) => {
+                if(audioPlayer.duration) {
+                    const seekTime = (e.target.value / 100) * audioPlayer.duration;
+                    audioPlayer.currentTime = seekTime;
+                    progressBarFill.style.width = `${e.target.value}%`;
+                }
+            });
+
+            // Change volume
+            volumeSlider.addEventListener('input', (e) => {
+                const vol = e.target.value / 100;
+                audioPlayer.volume = vol;
+                volumeBarFill.style.width = `${e.target.value}%`;
+                
+                // Update icon based on volume
+                const volIcon = document.getElementById('volume-icon');
+                if (vol === 0) {
+                    isMuted = true;
+                    volIcon.setAttribute('data-lucide', 'volume-x');
+                } else {
+                    isMuted = false;
+                    volIcon.setAttribute('data-lucide', vol > 0.5 ? 'volume-2' : 'volume-1');
+                }
+                lucide.createIcons();
+            });
+        }
+
+        // Helper: Format seconds to M:SS
+        function formatTime(seconds) {
+            if (isNaN(seconds)) return "0:00";
+            const min = Math.floor(seconds / 60);
+            const sec = Math.floor(seconds % 60);
+            return `${min}:${sec.toString().padStart(2, '0')}`;
+        }
+
+        // Boot the app
+        window.onload = initApp;
+
+    </script>
+</body>
+</html>
